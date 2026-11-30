@@ -2,13 +2,9 @@
 
 namespace RonasIT\Support\Tests;
 
-use GuzzleHttp\Client;
 use GuzzleHttp\Exception\ClientException;
 use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Exception\RequestException;
-use GuzzleHttp\Handler\MockHandler;
-use GuzzleHttp\HandlerStack;
-use GuzzleHttp\Middleware;
 use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response as GuzzleResponse;
 use Illuminate\Support\Facades\Log;
@@ -483,11 +479,7 @@ class HttpRequestServiceTest extends TestCase
 
     public function testSendWithClientExceptionKeepsResponse()
     {
-        $handler = HandlerStack::create(new MockHandler([
-            new GuzzleResponse(422, [], '{"message":"Some error"}'),
-        ]));
-
-        $this->app->instance(Client::class, new Client(['handler' => $handler]));
+        $this->mockGuzzleResponses(new GuzzleResponse(422, [], '{"message":"Some error"}'));
 
         try {
             $this->httpRequestServiceClass->get('https://some.url.com');
@@ -501,12 +493,7 @@ class HttpRequestServiceTest extends TestCase
 
     public function testSendWithNonStringHeaderValues()
     {
-        $history = [];
-
-        $handler = HandlerStack::create(new MockHandler([new GuzzleResponse(200)]));
-        $handler->push(Middleware::history($history));
-
-        $this->app->instance(Client::class, new Client(['handler' => $handler]));
+        $this->mockGuzzleResponses(new GuzzleResponse(200));
 
         $this->httpRequestServiceClass->get(
             url: 'https://some.url.com',
@@ -522,7 +509,7 @@ class HttpRequestServiceTest extends TestCase
             ],
         );
 
-        $request = $history[0]['request'];
+        $request = $this->getSentRequest();
 
         $this->assertSame(['1'], $request->getHeader('x-version'));
         $this->assertSame(['1.5'], $request->getHeader('x-ratio'));
@@ -559,12 +546,7 @@ class HttpRequestServiceTest extends TestCase
     #[DataProvider('sendWithBodyViaRealClientData')]
     public function testSendWithBodyViaRealClient(array $headers, string $expectedBodyPart)
     {
-        $history = [];
-
-        $handler = HandlerStack::create(new MockHandler([new GuzzleResponse(200)]));
-        $handler->push(Middleware::history($history));
-
-        $this->app->instance(Client::class, new Client(['handler' => $handler]));
+        $this->mockGuzzleResponses(new GuzzleResponse(200));
 
         $this->httpRequestServiceClass->post(
             url: 'https://some.url.com',
@@ -576,16 +558,12 @@ class HttpRequestServiceTest extends TestCase
             headers: $headers,
         );
 
-        $this->assertStringContainsString($expectedBodyPart, (string) $history[0]['request']->getBody());
+        $this->assertStringContainsString($expectedBodyPart, (string) $this->getSentRequest()->getBody());
     }
 
     public function testSaveCookieSessionViaRealClient()
     {
-        $handler = HandlerStack::create(new MockHandler([
-            new GuzzleResponse(200, ['Set-Cookie' => 'session=some_value; Path=/']),
-        ]));
-
-        $this->app->instance(Client::class, new Client(['handler' => $handler]));
+        $this->mockGuzzleResponses(new GuzzleResponse(200, ['Set-Cookie' => 'session=some_value; Path=/']));
 
         $this->httpRequestServiceClass
             ->saveCookieSession()
@@ -600,11 +578,9 @@ class HttpRequestServiceTest extends TestCase
 
         Log::spy();
 
-        $handler = HandlerStack::create(new MockHandler([
+        $this->mockGuzzleResponses(
             new RequestException('Some exception message', new Request('get', 'https://some.url.com')),
-        ]));
-
-        $this->app->instance(Client::class, new Client(['handler' => $handler]));
+        );
 
         $service = new HttpRequestService();
 
@@ -625,12 +601,10 @@ class HttpRequestServiceTest extends TestCase
 
     public function testSendResetsPreviousResponseOnFailure()
     {
-        $handler = HandlerStack::create(new MockHandler([
+        $this->mockGuzzleResponses(
             new GuzzleResponse(200, [], '{"key":"value"}'),
             new ConnectException('Connection failed', new Request('get', 'https://some.url.com')),
-        ]));
-
-        $this->app->instance(Client::class, new Client(['handler' => $handler]));
+        );
 
         $this->httpRequestServiceClass->get('https://some.url.com');
 
