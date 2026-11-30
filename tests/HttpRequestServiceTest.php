@@ -2,9 +2,14 @@
 
 namespace RonasIT\Support\Tests;
 
+use GuzzleHttp\Exception\ClientException;
+use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Exception\RequestException;
 use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response as GuzzleResponse;
+use Illuminate\Support\Facades\Log;
+use InvalidArgumentException;
+use Mockery;
 use PHPUnit\Framework\Attributes\DataProvider;
 use ReflectionProperty;
 use RonasIT\Support\Exceptions\InvalidJSONFormatException;
@@ -470,5 +475,165 @@ class HttpRequestServiceTest extends TestCase
         $this->app->instance(HttpRequestService::class, $mock);
 
         app(HttpRequestService::class)->get('https://some.url.com');
+    }
+
+    public function testSendWithClientExceptionKeepsResponse()
+    {
+        $this->mockGuzzleResponses(new GuzzleResponse(422, [], '{"message":"Some error"}'));
+
+        try {
+            $this->httpRequestServiceClass->get('https://some.url.com');
+
+            $this->fail('ClientException was not thrown');
+        } catch (ClientException) {
+            $this->assertEquals(422, $this->httpRequestServiceClass->getResponse()->getStatusCode());
+            $this->assertEquals(['message' => 'Some error'], $this->httpRequestServiceClass->json());
+        }
+    }
+
+    public function testSendWithNonStringHeaderValues()
+    {
+        $this->mockGuzzleResponses(new GuzzleResponse(200));
+
+        $this->httpRequestServiceClass->get(
+            url: 'https://some.url.com',
+            headers: [
+                'X-Version' => 1,
+                'X-Ratio' => 1.5,
+                'X-Debug' => true,
+                'X-Flag' => false,
+                'Authorization' => null,
+                'X-Ids' => [1, 2],
+                'Accept' => ['application/json', 'text/plain'],
+                'X-Empty' => [],
+            ],
+        );
+
+        $request = $this->getSentRequest();
+
+        $this->assertSame(['1'], $request->getHeader('x-version'));
+        $this->assertSame(['1.5'], $request->getHeader('x-ratio'));
+        $this->assertSame(['1'], $request->getHeader('x-debug'));
+        $this->assertSame([''], $request->getHeader('x-flag'));
+        $this->assertSame([''], $request->getHeader('authorization'));
+        $this->assertSame(['1', '2'], $request->getHeader('x-ids'));
+        $this->assertSame(['application/json', 'text/plain'], $request->getHeader('accept'));
+        $this->assertFalse($request->hasHeader('x-empty'));
+    }
+
+    public static function sendWithBodyViaRealClientData(): array
+    {
+        return [
+            [
+                'headers' => ['Content-Type' => 'application/json'],
+                'expectedBodyPart' => '{"id":1,"active":true,"name":"value"}',
+            ],
+            [
+                'headers' => ['Content-Type' => 'application/x-www-form-urlencoded'],
+                'expectedBodyPart' => 'id=1&active=1&name=value',
+            ],
+            [
+                'headers' => ['Content-Type' => 'multipart/form-data'],
+                'expectedBodyPart' => 'name="active"',
+            ],
+            [
+                'headers' => [],
+                'expectedBodyPart' => '{"id":1,"active":true,"name":"value"}',
+            ],
+        ];
+    }
+
+    #[DataProvider('sendWithBodyViaRealClientData')]
+    public function testSendWithBodyViaRealClient(array $headers, string $expectedBodyPart)
+    {
+        $this->mockGuzzleResponses(new GuzzleResponse(200));
+
+        $this->httpRequestServiceClass->post(
+            url: 'https://some.url.com',
+            data: [
+                'id' => 1,
+                'active' => true,
+                'name' => 'value',
+            ],
+            headers: $headers,
+        );
+
+        $this->assertStringContainsString($expectedBodyPart, (string) $this->getSentRequest()->getBody());
+    }
+
+    public function testSaveCookieSessionViaRealClient()
+    {
+        $this->mockGuzzleResponses(new GuzzleResponse(200, ['Set-Cookie' => 'session=some_value; Path=/']));
+
+        $this
+            ->httpRequestServiceClass
+            ->saveCookieSession()
+            ->get('https://some.url.com');
+
+        $this->assertEquals('some_value', $this->httpRequestServiceClass->getCookie()[0]['Value']);
+    }
+
+    public function testSendWithRequestExceptionInDebugMode()
+    {
+        config(['defaults.http_service_debug' => true]);
+
+        Log::spy();
+
+        $this->mockGuzzleResponses(
+            new RequestException('Some exception message', new Request('get', 'https://some.url.com')),
+        );
+
+        $service = new HttpRequestService();
+
+        try {
+            $service->get('https://some.url.com');
+
+            $this->fail('RequestException was not thrown');
+        } catch (RequestException $exception) {
+            $this->assertEquals('Some exception message', $exception->getMessage());
+        }
+
+        $this->assertNull($service->getResponse());
+
+        Log::shouldHaveReceived('debug')->with('time', Mockery::type('array'))->once();
+        Log::shouldNotHaveReceived('debug', ['code', Mockery::any()]);
+        Log::shouldNotHaveReceived('debug', ['body', Mockery::any()]);
+    }
+
+    public function testSendResetsPreviousResponseOnFailure()
+    {
+        $this->mockGuzzleResponses(
+            new GuzzleResponse(200, [], '{"key":"value"}'),
+            new ConnectException('Connection failed', new Request('get', 'https://some.url.com')),
+        );
+
+        $this->httpRequestServiceClass->get('https://some.url.com');
+
+        try {
+            $this->httpRequestServiceClass->get('https://some.url.com');
+
+            $this->fail('ConnectException was not thrown');
+        } catch (ConnectException) {
+            $this->assertNull($this->httpRequestServiceClass->getResponse());
+
+            $this->expectException(InvalidJSONFormatException::class);
+
+            $this->httpRequestServiceClass->json();
+        }
+    }
+
+    public function testJSONWithoutResponse()
+    {
+        $this->expectException(InvalidJSONFormatException::class);
+
+        $this->httpRequestServiceClass->json();
+    }
+
+    public function testMultipartWithoutResponse()
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Content is not valid');
+
+        $this->httpRequestServiceClass->multipart();
     }
 }
