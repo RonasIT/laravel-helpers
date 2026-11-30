@@ -565,7 +565,8 @@ class HttpRequestServiceTest extends TestCase
     {
         $this->mockGuzzleResponses(new GuzzleResponse(200, ['Set-Cookie' => 'session=some_value; Path=/']));
 
-        $this->httpRequestServiceClass
+        $this
+            ->httpRequestServiceClass
             ->saveCookieSession()
             ->get('https://some.url.com');
 
