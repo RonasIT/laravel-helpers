@@ -11,7 +11,9 @@ use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Middleware;
 use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response as GuzzleResponse;
+use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
+use Mockery;
 use PHPUnit\Framework\Attributes\DataProvider;
 use ReflectionProperty;
 use RonasIT\Support\Exceptions\InvalidJSONFormatException;
@@ -596,8 +598,7 @@ class HttpRequestServiceTest extends TestCase
     {
         config(['defaults.http_service_debug' => true]);
 
-        $this->expectException(RequestException::class);
-        $this->expectExceptionMessageContains('Some exception message');
+        Log::spy();
 
         $handler = HandlerStack::create(new MockHandler([
             new RequestException('Some exception message', new Request('get', 'https://some.url.com')),
@@ -605,7 +606,21 @@ class HttpRequestServiceTest extends TestCase
 
         $this->app->instance(Client::class, new Client(['handler' => $handler]));
 
-        (new HttpRequestService())->get('https://some.url.com');
+        $service = new HttpRequestService();
+
+        try {
+            $service->get('https://some.url.com');
+
+            $this->fail('RequestException was not thrown');
+        } catch (RequestException $exception) {
+            $this->assertEquals('Some exception message', $exception->getMessage());
+        }
+
+        $this->assertNull($service->getResponse());
+
+        Log::shouldHaveReceived('debug')->with('time', Mockery::type('array'))->once();
+        Log::shouldNotHaveReceived('debug', ['code', Mockery::any()]);
+        Log::shouldNotHaveReceived('debug', ['body', Mockery::any()]);
     }
 
     public function testSendResetsPreviousResponseOnFailure()
@@ -625,6 +640,10 @@ class HttpRequestServiceTest extends TestCase
             $this->fail('ConnectException was not thrown');
         } catch (ConnectException) {
             $this->assertNull($this->httpRequestServiceClass->getResponse());
+
+            $this->expectException(InvalidJSONFormatException::class);
+
+            $this->httpRequestServiceClass->json();
         }
     }
 

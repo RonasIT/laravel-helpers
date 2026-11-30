@@ -245,7 +245,7 @@ class HttpRequestService
             }
         });
 
-        // Guzzle 7 silently drops headers with an empty array value, Guzzle 8 rejects them
+        // Guzzle rejects headers with an empty array value; empty strings and '0' are valid and kept
         return array_filter($headers, fn ($value) => $value !== []);
     }
 
