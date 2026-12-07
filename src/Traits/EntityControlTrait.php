@@ -37,7 +37,7 @@ trait EntityControlTrait
     /**
      * Set the model class for the repository
      */
-    public function setModel(string $modelClass): self
+    protected function setModel(string $modelClass): self
     {
         $this->model = new $modelClass();
 
@@ -222,7 +222,7 @@ trait EntityControlTrait
     /**
      * Get entities by condition
      */
-    public function get(array $where = []): Collection
+    public function get(int|string|array $where = []): Collection
     {
         $result = $this->getQuery($where)->get();
 

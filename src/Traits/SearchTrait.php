@@ -35,7 +35,7 @@ trait SearchTrait
         'desc',
     ];
 
-    public function paginate(): LengthAwarePaginator
+    protected function paginate(): LengthAwarePaginator
     {
         $defaultPerPage = config('defaults.items_per_page');
         $perPage = Arr::get($this->filter, 'per_page', $defaultPerPage);
@@ -142,10 +142,10 @@ trait SearchTrait
                     $this->filterLess($field, true, $fieldName);
                 } elseif (Str::endsWith($fieldName, '_from')) {
                     $field = Str::replace('_from', '', $fieldName);
-                    $this->filterFrom($field, false, $fieldName);
+                    $this->filterGreater($field, false, $fieldName);
                 } elseif (Str::endsWith($fieldName, '_to')) {
                     $field = Str::replace('_to', '', $fieldName);
-                    $this->filterTo($field, false, $fieldName);
+                    $this->filterLess($field, false, $fieldName);
                 } elseif (Str::endsWith($fieldName, '_in_list')) {
                     $field = Str::replace('_in_list', '', $fieldName);
                     $this->filterByList($field, $fieldName);
@@ -176,7 +176,7 @@ trait SearchTrait
         return $this->wrapPaginatedData($data);
     }
 
-    public function wrapPaginatedData(Collection $data): LengthAwarePaginator
+    protected function wrapPaginatedData(Collection $data): LengthAwarePaginator
     {
         $total = $data->count();
 
@@ -190,7 +190,7 @@ trait SearchTrait
         return $this->getModifiedPaginator($paginator);
     }
 
-    public function getModifiedPaginator(LengthAwarePaginator $paginator): LengthAwarePaginator
+    protected function getModifiedPaginator(LengthAwarePaginator $paginator): LengthAwarePaginator
     {
         $collection = $paginator->getCollection();
 
@@ -218,30 +218,6 @@ trait SearchTrait
         }
 
         return $this;
-    }
-
-    /** @deprecated use filterGreater instead */
-    public function filterMoreThan(string $field, mixed $value): self
-    {
-        return $this->filterValue($field, '>', $value);
-    }
-
-    /** @deprecated use filterLess instead */
-    public function filterLessThan(string $field, mixed $value): self
-    {
-        return $this->filterValue($field, '<', $value);
-    }
-
-    /** @deprecated use filterGreater instead */
-    public function filterMoreOrEqualThan(string $field, mixed $value): self
-    {
-        return $this->filterValue($field, '>=', $value);
-    }
-
-    /** @deprecated use filterLess instead */
-    public function filterLessOrEqualThan(string $field, mixed $value): self
-    {
-        return $this->filterValue($field, '<=', $value);
     }
 
     public function filterValue(string $field, string $sign, mixed $value): self
@@ -273,12 +249,6 @@ trait SearchTrait
         return $this;
     }
 
-    /** @deprecated use filterGreater instead */
-    public function filterFrom(string $field, bool $isStrict = true, ?string $filterName = null): self
-    {
-        return $this->filterGreater($field, $isStrict, $filterName);
-    }
-
     /**
      * Applies filtering by field is greater than (or equal to) the filter value
      */
@@ -292,12 +262,6 @@ trait SearchTrait
         }
 
         return $this;
-    }
-
-    /** @deprecated use filterLess instead */
-    public function filterTo(string $field, bool $isStrict = true, ?string $filterName = null): self
-    {
-        return $this->filterLess($field, $isStrict, $filterName);
     }
 
     /**

@@ -171,7 +171,7 @@ class ValidatorTest extends TestCase
     public function testListExistsWithoutArgs()
     {
         $this->expectException(InvalidValidationRuleUsageException::class);
-        $this->expectExceptionMessage('list_exists: At least 1 parameter must be added when checking the ids field in the request.');
+        $this->expectExceptionMessageContains('list_exists: At least 1 parameter must be added when checking the ids field in the request.');
 
         $validator = Validator::make(
             ['ids' => [1, 2, 3]],
@@ -184,7 +184,7 @@ class ValidatorTest extends TestCase
     public function testListExistsIncorrectParameters()
     {
         $this->expectException(InvalidValidationRuleUsageException::class);
-        $this->expectExceptionMessage('The third parameter should be filled when checking the ids field if we are using a collection in request.');
+        $this->expectExceptionMessageContains('The third parameter should be filled when checking the ids field if we are using a collection in request.');
 
         $validator = Validator::make(
             [
@@ -525,8 +525,7 @@ class ValidatorTest extends TestCase
     {
         $this->assertExceptionThrew(
             expectedClassName: InvalidValidationRuleUsageException::class,
-            expectedMessage: 'db_type_range: Unknown type',
-            isStrict: false,
+            expectedMessage: "db_type_range: Unknown type 'unknown_type' for the value field. Available types: smallint, integer, bigint, smallserial, serial, bigserial, real, double, varchar.",
         );
 
         $validator = Validator::make(
@@ -578,6 +577,23 @@ class ValidatorTest extends TestCase
         $this->assertTrue($validator->passes());
 
         app()->forgetInstance(DBTypeResolverContract::class);
+    }
+
+    public function testDBTypeRangeUnknownTypeThrowsWithCustomResolverTypes(): void
+    {
+        app()->bind(DBTypeResolverContract::class, TestDBTypeResolver::class);
+
+        $this->assertExceptionThrew(
+            expectedClassName: InvalidValidationRuleUsageException::class,
+            expectedMessage: "db_type_range: Unknown type 'unknown_type' for the value field. Available types: integer, string, uncategorized.",
+        );
+
+        $validator = Validator::make(
+            data: ['value' => 0],
+            rules: ['value' => 'db_type_range:unknown_type'],
+        );
+
+        $validator->passes();
     }
 
     public function testDBTypeRangeUsesCustomResolverRangesFails(): void

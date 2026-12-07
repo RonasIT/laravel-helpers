@@ -2,6 +2,7 @@
 
 namespace RonasIT\Support\Tests;
 
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Orchestra\Testbench\TestCase as BaseTest;
 use ReflectionClass;
@@ -16,6 +17,8 @@ class TestCase extends BaseTest
     public function setUp(): void
     {
         parent::setUp();
+
+        Carbon::setTestNow(Carbon::now());
 
         putenv('FAIL_EXPORT_JSON=true');
     }
@@ -77,5 +80,15 @@ class TestCase extends BaseTest
         $reflection = new ReflectionMethod($object, $methodName);
 
         return $reflection->invoke($object, ...$args);
+    }
+
+    // TODO: remove when min PHPUnit version is raised to 13.2
+    protected function expectExceptionMessageContains(string $message): void
+    {
+        if (method_exists($this, 'expectExceptionMessageIsOrContains')) {
+            $this->expectExceptionMessageIsOrContains($message);
+        } else {
+            $this->expectExceptionMessage($message);
+        }
     }
 }

@@ -159,7 +159,7 @@ class FixturesTraitTest extends TestCase
     public function testGetFixtureNotExistsWithException()
     {
         $this->expectException(AssertionFailedError::class);
-        $this->expectExceptionMessage('not_exists_fixture.json fixture does not exist');
+        $this->expectExceptionMessageContains('not_exists_fixture.json fixture does not exist');
 
         $this->getFixture('get_fixture/not_exists_fixture.json');
     }
@@ -233,6 +233,7 @@ class FixturesTraitTest extends TestCase
             ->map(fn ($item) => (object) $item);
 
         $connection = $this->mockClass(PostgresConnection::class, [
+            $this->functionCall('getQueryGrammar', [], new Grammar($this->createStub(PostgresConnection::class))),
             $this->functionCall('getPostProcessor', [], new Processor()),
             $this->functionCall('select', [
                 'select "table_name", "table_schema", "column_name", "column_default" from "information_schema"."columns" where "column_default" LIKE ?',
@@ -259,6 +260,7 @@ class FixturesTraitTest extends TestCase
         $connection = $this->mockClass(
             class: PostgresConnection::class,
             callChain: [
+                $this->functionCall('getQueryGrammar', [], new Grammar($this->createStub(PostgresConnection::class))),
                 $this->functionCall('getPostProcessor', [], new Processor()),
                 $this->functionCall(
                     name: 'select',
@@ -304,7 +306,7 @@ class FixturesTraitTest extends TestCase
         $fixturePath = $this->getFixturePath($fixtureName = 'get_fixture/export_fixture.json');
 
         $this->expectException(ExpectationFailedException::class);
-        $this->expectExceptionMessage(
+        $this->expectExceptionMessageContains(
             "Failed asserting that the provided data equal to fixture: {$fixturePath}",
         );
 
