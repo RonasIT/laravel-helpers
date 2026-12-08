@@ -26,6 +26,8 @@ trait EntityControlTrait
 
     /**
      * Enable force mode to bypass fillable  and soft delete protection
+     *
+     * @return $this
      */
     public function force(bool $value = true): self
     {
@@ -36,6 +38,8 @@ trait EntityControlTrait
 
     /**
      * Set the model class for the repository
+     *
+     * @return $this
      */
     protected function setModel(string $modelClass): self
     {
@@ -339,6 +343,8 @@ trait EntityControlTrait
 
     /**
      * Remove all rows from the table
+     *
+     * @return $this
      */
     public function truncate(): self
     {
@@ -419,6 +425,8 @@ trait EntityControlTrait
 
     /**
      * Include soft-deleted entities in queries
+     *
+     * @return $this
      */
     public function withTrashed(bool $enable = true): self
     {
@@ -429,6 +437,8 @@ trait EntityControlTrait
 
     /**
      * Query only soft-deleted entities
+     *
+     * @return $this
      */
     public function onlyTrashed(bool $enable = true): self
     {

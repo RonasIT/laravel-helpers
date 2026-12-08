@@ -46,6 +46,8 @@ trait SearchTrait
 
     /**
      * Applies filtering by the specified field. Supports dot notation for relations's fields
+     *
+     * @return $this
      */
     public function filterBy(string $field, ?string $filterName = null): self
     {
@@ -62,6 +64,8 @@ trait SearchTrait
 
     /**
      * Applies filtering by a list of values (whereIn). Supports dot notation for relation's fields
+     *
+     * @return $this
      */
     public function filterByList(string $field, ?string $filterName = null): self
     {
@@ -79,6 +83,8 @@ trait SearchTrait
     /**
      * Applies filtering by partial matching (LIKE) of passed fields with the `query` field of the $filter property.
      * Fields supports dot notation for relation's fields.
+     *
+     * @return $this
      */
     public function filterByQuery(array $fields, string $mask = "'%{{ value }}%'"): self
     {
@@ -103,6 +109,8 @@ trait SearchTrait
 
     /**
      * Initialize the search query and auto-apply predefined filters
+     *
+     * @return $this
      */
     public function searchQuery(array $filter = []): self
     {
@@ -199,6 +207,8 @@ trait SearchTrait
 
     /**
      * Applies sorting results by the `order_by` key of the $filter property. Supports dot notation for relation's fields.
+     *
+     * @return $this
      */
     public function orderBy(?string $default = null, bool $defaultDesc = false): self
     {
@@ -220,6 +230,7 @@ trait SearchTrait
         return $this;
     }
 
+    /** @return $this */
     public function filterValue(string $field, string $sign, mixed $value): self
     {
         if (!empty($value)) {
@@ -231,6 +242,8 @@ trait SearchTrait
 
     /**
      * Set relations for eager loading
+     *
+     * @return $this
      */
     public function with(array|string $relations): self
     {
@@ -241,6 +254,8 @@ trait SearchTrait
 
     /**
      * Set relations for counting
+     *
+     * @return $this
      */
     public function withCount(array|string $relations): self
     {
@@ -251,6 +266,8 @@ trait SearchTrait
 
     /**
      * Applies filtering by field is greater than (or equal to) the filter value
+     *
+     * @return $this
      */
     public function filterGreater(string $field, bool $isStrict = true, ?string $filterName = null): self
     {
@@ -266,6 +283,8 @@ trait SearchTrait
 
     /**
      * Applies filtering for field is less than (or equal to) the filter value
+     *
+     * @return $this
      */
     public function filterLess(string $field, bool $isStrict = true, ?string $filterName = null): self
     {
