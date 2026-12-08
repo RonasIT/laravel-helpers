@@ -111,9 +111,11 @@ trait EntityControlTrait
     }
 
     /**
-     * Mass insert rows
+     * Insert rows into the database.
      *
-     * @param  array<array>  $data
+     * @param  array<string, mixed>|array<array<string, mixed>>  $data  single row or list of rows
+     *
+     * @return bool true if rows were inserted successfully
      */
     public function insert(array $data): bool
     {
@@ -125,7 +127,9 @@ trait EntityControlTrait
     }
 
     /**
-     * @param  array<array>  $data
+     * Insert rows into the database ignoring duplicate key errors.
+     *
+     * @param  array<string, mixed>|array<array<string, mixed>>  $data  single row or list of rows
      *
      * @return int count of inserted rows
      */

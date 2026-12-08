@@ -96,7 +96,7 @@ $this->update(['email' => 'user@example.com'], ['name' => 'New Name']);
 | Method | Description |
 |--------|-------------|
 | `create(array $data): Model` | Create and return a new entity |
-| `insert(array $data): bool` | Mass insert entities, the timestamps fields filling accordingly to the related model |
+| `insert(array $data): bool` | Insert a single row or a list of rows. Only fillable fields are inserted, the timestamps fields are filled accordingly to the related model |
 | `insertOrIgnore(array $data): int` | Mass insert rows, silently skipping duplicate key errors. Returns count of inserted rows |
 | `firstOrCreate(array\|int\|string $where, array $data = []): Model` | Get the first entity matching the condition or create a new one |
 | `updateOrCreate(array\|int\|string $where, array $data): Model` | Update an existing entity or create a new one |
