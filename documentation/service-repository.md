@@ -84,7 +84,7 @@ All methods below are available on both the repository and the service (via dele
 The most methods support the mixed input for the condition. It accepts a primary key value or an associative array of conditions:
 
 ```php
-$this->first($id) === $this->first(['id' => $id]);
+$this->first($id); // same as $this->first([<primary key> => $id])
 $this->first(['email' => $email, 'is_active' => true]);
 
 $this->update($id, ['name' => 'New Name']);
@@ -97,8 +97,8 @@ $this->update(['email' => 'user@example.com'], ['name' => 'New Name']);
 |--------|-------------|
 | `create(array $data): Model` | Create and return a new entity |
 | `insert(array $data): bool` | Insert a single row or a list of rows. Only fillable fields are inserted, the timestamps fields are filled accordingly to the related model |
-| `insertOrIgnore(array $data): int` | Mass insert rows, silently skipping duplicate key errors. Returns count of inserted rows |
-| `firstOrCreate(array\|int\|string $where, array $data = []): Model` | Get the first entity matching the condition or create a new one |
+| `insertOrIgnore(array $data): int` | Insert a single row or a list of rows, ignoring duplicate key errors. Same field handling as `insert()`. Returns count of inserted rows |
+| `firstOrCreate(array\|int\|string $where, array $data = []): Model` | Get the first entity matching the condition or create a new one from `$data` merged with `$where`. A primary key value as `$where` works only when the entity exists |
 | `updateOrCreate(array\|int\|string $where, array $data): Model` | Update an existing entity or create a new one |
 
 ### Read
@@ -109,7 +109,7 @@ $this->update(['email' => 'user@example.com'], ['name' => 'New Name']);
 | `findBy(string $field, mixed $value): ?Model` | Find an entity by a specific field value |
 | `first(array\|int\|string $where = []): ?Model` | Find the first entity matching the condition |
 | `last(array $where = [], string $column = 'created_at'): ?Model` | Find the last entity matching the condition, ordered by `$column` |
-| `get(array $where = []): Collection` | Get a list of all entities matching the condition |
+| `get(array\|int\|string $where = []): Collection` | Get a list of all entities matching the condition or primary key |
 | `getByList(array $values, ?string $field = null): Collection` | Get the list of entities whose `$field` (defaults to primary key) value is in the list of `$values` |
 | `all(): Collection` | Get the list of all entities without conditions |
 | `exists(array\|int\|string $where): bool` | Check entity existence by condition or primary key |
@@ -123,7 +123,7 @@ $this->update(['email' => 'user@example.com'], ['name' => 'New Name']);
 
 | Method | Description |
 |--------|-------------|
-| `update(array\|int\|string $where, array $data): ?Model` | Update and return a single entity |
+| `update(array\|int\|string $where, array $data): ?Model` | Update the first entity matching the condition or primary key and return it, or `null` if not found |
 | `updateMany(array $where, array $data): int` | Update all entities matching the condition. Returns count of updated rows |
 | `updateByList(array $values, array $data, ?string $field = null): int` | Update entities whose `$field` (defaults to primary key) value is in the `$values` list. Returns count of updated rows |
 
@@ -137,9 +137,10 @@ $this->update(['email' => 'user@example.com'], ['name' => 'New Name']);
 
 ### `force(bool $value = true): self`
 
-The force mode makes different affect for the different cases:
-1. For the `delete` operation, force mode makes force delete operation even the model has SoftDeletes trait
-2. For the create/update operations force mode allows to fill the guarded or non defined fields of the model.
+The force mode changes the behaviour in the following cases:
+1. `delete()` and `deleteByList()` permanently delete rows even when the model uses the `SoftDeletes` trait.
+2. `create()`, `update()`, `updateOrCreate()`, `firstOrCreate()`, `updateMany()` and `updateByList()` also fill non-fillable fields (guarded, primary key, timestamps). Keys that are not model fields are still ignored.
+3. `insert()` and `insertOrIgnore()` ignore the force mode and always insert only fillable fields.
 
 ```php
 $this->force()->create($data);
@@ -149,7 +150,7 @@ $this->force()->updateByList($ids, $data);
 ```
 
 > [!NOTE]
-> `force()` is chainable and resets automatically after the next query.
+> `force()` is chainable and resets automatically after the next query (except `truncate()`, which does not reset it).
 
 ---
 
@@ -165,7 +166,7 @@ For models using Laravel's `SoftDeletes` trait, the `delete()` and `deleteByList
 | `onlyTrashed(bool $enable = true): self` | Exclude non soft-deleted entities from operations |
 
 > [!NOTE]
-> Both methods support call chaining and are applied only to the next request, after which they are reset. 
+> Both methods support call chaining and are applied only to the next request, after which they are reset.
 
 ### Restore
 
@@ -204,9 +205,9 @@ $this->force()->deleteByList([1, 2, 3]);
 | `withCount(array\|string $relations): self` | Loads relation counts. Supports dot notation. |
 
 > [!NOTE]
-> Both methods support call chaining and are applied only to the next request, after which they are reset. 
+> Both methods support call chaining and are applied only to the next request, after which they are reset.
 
-Eager loading is supported by `create`, `update`, `first`, `last`, `find`, `findBy`, `get`, `getByList`, and `searchQuery`.
+Eager loading is supported by `create`, `update`, `updateOrCreate`, `firstOrCreate`, `all`, `first`, `last`, `find`, `findBy`, `get`, `getByList`, `chunk`, `lazyEach`, and `searchQuery`.
 
 ---
 
@@ -216,10 +217,10 @@ Eager loading is supported by `create`, `update`, `first`, `last`, `find`, `find
 
 ### Basic Usage
 
-Base search implementation consists of 2 code methods:
+Base search implementation consists of two core methods:
 
 1. `searchQuery` which save the filters list, prepare query object and apply predefined filters.
-2. `getSearchResults` generating paginated result of the prepared query.
+2. `getSearchResults` generating paginated result of the prepared query (all rows in a single page when the `all` filter is set).
 
 ```php
 public function search(array $filters): LengthAwarePaginator
@@ -241,7 +242,7 @@ $this->searchQuery(['name' => 'Foo'])->getSearchResults();
 
 ### Reserved postfixes
 
-In case some of the `$filters` keys contains the special postfix - it will be automatically interpreted as a predefined filter.
+If a `$filters` key ends with one of the postfixes below, it is automatically interpreted as a predefined filter. Note that real column names ending with these postfixes (e.g. `assigned_to`) are affected as well.
 
 | Postfix | Operator | Description |
 |---------|----------|-------------|
@@ -276,12 +277,12 @@ If you need to extend the predefined filters logic - use filters manually with y
 | Method | Description |
 |--------|-------------|
 | `filterBy` | Exact match filter. Supports dot notation for relations (e.g., `role.name`) |
-| `filterByList` | `whereIn` filter |
+| `filterByList` | `whereIn` filter. Supports dot notation for relations |
 | `filterByQuery` | `LIKE` search across multiple fields. Supports relation fields via dot notation |
 | `filterGreater` | `>` / `>=` filter. Reads from `$filters[$filterName]`, defaults to `'from'` |
 | `filterLess` | `<` / `<=` filter. Reads from `$filters[$filterName]`, defaults to `'to'` |
-| `filterValue` | Applies a comparison condition with a given value directly. Skips if empty |
-| `orderBy` | Applies ordering by `$filters['order_by']`. Supports dot notation for relation fields |
+| `filterValue` | Applies `where($field, $sign, $value)` directly. Skipped when `$value` is empty (`null`, `''`, `0`, `'0'`, `false`) |
+| `orderBy` | Applies ordering by `$filters['order_by']` (or `$default`, the primary key) with `$default` added as a secondary sort. Called automatically by `getSearchResults()`. Supports dot notation for relation fields |
 
 ### Pagination
 

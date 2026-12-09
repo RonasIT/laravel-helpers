@@ -45,7 +45,7 @@ trait SearchTrait
     }
 
     /**
-     * Applies filtering by the specified field. Supports dot notation for relations's fields
+     * Applies filtering by the specified field. Supports dot notation for relation's fields
      *
      * @return $this
      */
@@ -167,7 +167,7 @@ trait SearchTrait
     }
 
     /**
-     * Finalize the search: apply ordering and return paginated results
+     * Finalize the search: apply ordering and return paginated results (all rows in a single page when the `all` filter is set)
      */
     public function getSearchResults(): LengthAwarePaginator
     {
@@ -206,7 +206,8 @@ trait SearchTrait
     }
 
     /**
-     * Applies sorting results by the `order_by` key of the $filter property. Supports dot notation for relation's fields.
+     * Applies sorting by the `order_by` filter (falls back to $default, the primary key) with a secondary sort by $default.
+     * Supports dot notation for relation's fields.
      *
      * @return $this
      */

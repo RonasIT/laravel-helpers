@@ -25,7 +25,7 @@ trait EntityControlTrait
     protected bool $shouldSettablePropertiesBeReset = true;
 
     /**
-     * Enable force mode to bypass fillable  and soft delete protection
+     * Enable force mode to bypass fillable and soft delete protection
      *
      * @return $this
      */
@@ -228,7 +228,7 @@ trait EntityControlTrait
     }
 
     /**
-     * Get entities by condition
+     * Get entities by condition or primary key
      */
     public function get(int|string|array $where = []): Collection
     {
