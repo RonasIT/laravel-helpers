@@ -12,17 +12,17 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * @property Query query
+ * @property Query $query
  */
 trait SearchTrait
 {
-    protected $query;
-    protected $filter;
+    protected Query $query;
+    protected array $filter;
 
-    protected $attachedRelations = [];
-    protected $attachedRelationsCount = [];
+    protected array $attachedRelations = [];
+    protected array $attachedRelationsCount = [];
 
-    protected $reservedFilters = [
+    protected array $reservedFilters = [
         'with',
         'with_count',
         'with_trashed',
@@ -35,11 +35,6 @@ trait SearchTrait
         'desc',
     ];
 
-    protected function setAdditionalReservedFilters(...$filterNames)
-    {
-        array_push($this->reservedFilters, ...$filterNames);
-    }
-
     protected function paginate(): LengthAwarePaginator
     {
         $defaultPerPage = config('defaults.items_per_page');
@@ -50,8 +45,9 @@ trait SearchTrait
     }
 
     /**
-     * @param  $field  string filtered field, you can pass field name with dots to filter by field of relation
-     * @param  $filterName  string|null key from filters which contains filter value
+     * Applies filtering by the specified field. Supports dot notation for relation's fields
+     *
+     * @return $this
      */
     public function filterBy(string $field, ?string $filterName = null): self
     {
@@ -66,6 +62,11 @@ trait SearchTrait
         return $this;
     }
 
+    /**
+     * Applies filtering by a list of values (whereIn). Supports dot notation for relation's fields
+     *
+     * @return $this
+     */
     public function filterByList(string $field, ?string $filterName = null): self
     {
         $filterName ??= $this->getFilterName($field);
@@ -79,6 +80,12 @@ trait SearchTrait
         return $this;
     }
 
+    /**
+     * Applies filtering by partial matching (LIKE) of passed fields with the `query` field of the $filter property.
+     * Fields supports dot notation for relation's fields.
+     *
+     * @return $this
+     */
     public function filterByQuery(array $fields, string $mask = "'%{{ value }}%'"): self
     {
         if (!empty($this->filter['query'])) {
@@ -100,6 +107,11 @@ trait SearchTrait
         return $this;
     }
 
+    /**
+     * Initialize the search query and auto-apply predefined filters
+     *
+     * @return $this
+     */
     public function searchQuery(array $filter = []): self
     {
         if (!empty($filter['with_trashed'])) {
@@ -154,6 +166,9 @@ trait SearchTrait
         return $this;
     }
 
+    /**
+     * Finalize the search: apply ordering and return paginated results (all rows in a single page when the `all` filter is set)
+     */
     public function getSearchResults(): LengthAwarePaginator
     {
         $this->orderBy();
@@ -190,6 +205,12 @@ trait SearchTrait
         return $paginator->setCollection($collection);
     }
 
+    /**
+     * Applies sorting by the `order_by` filter (falls back to $default, the primary key) with a secondary sort by $default.
+     * Supports dot notation for relation's fields.
+     *
+     * @return $this
+     */
     public function orderBy(?string $default = null, bool $defaultDesc = false): self
     {
         $default = (empty($default)) ? $this->primaryKey : $default;
@@ -210,12 +231,8 @@ trait SearchTrait
         return $this;
     }
 
-    protected function getDesc(bool $isDesc): string
-    {
-        return ($isDesc) ? 'DESC' : 'ASC';
-    }
-
-    public function filterValue(string $field, string $sign, $value): self
+    /** @return $this */
+    public function filterValue(string $field, string $sign, mixed $value): self
     {
         if (!empty($value)) {
             $this->query->where($field, $sign, $value);
@@ -225,7 +242,7 @@ trait SearchTrait
     }
 
     /**
-     * @param  $relations  array|string
+     * Set relations for eager loading
      *
      * @return $this
      */
@@ -237,7 +254,7 @@ trait SearchTrait
     }
 
     /**
-     * @param  $relations  array|string
+     * Set relations for counting
      *
      * @return $this
      */
@@ -246,6 +263,58 @@ trait SearchTrait
         $this->attachedRelationsCount = Arr::wrap($relations);
 
         return $this;
+    }
+
+    /**
+     * Applies filtering by field is greater than (or equal to) the filter value
+     *
+     * @return $this
+     */
+    public function filterGreater(string $field, bool $isStrict = true, ?string $filterName = null): self
+    {
+        $filterName = empty($filterName) ? 'from' : $filterName;
+        $sign = ($isStrict) ? '>' : '>=';
+
+        if (isset($this->filter[$filterName])) {
+            $this->addWhere($this->query, $field, $this->filter[$filterName], $sign);
+        }
+
+        return $this;
+    }
+
+    /**
+     * Applies filtering for field is less than (or equal to) the filter value
+     *
+     * @return $this
+     */
+    public function filterLess(string $field, bool $isStrict = true, ?string $filterName = null): self
+    {
+        $filterName = (empty($filterName)) ? 'to' : $filterName;
+        $sign = ($isStrict) ? '<' : '<=';
+
+        if (isset($this->filter[$filterName])) {
+            $this->addWhere($this->query, $field, $this->filter[$filterName], $sign);
+        }
+
+        return $this;
+    }
+
+    /**
+     * Get the current Eloquent query builder with applied filters
+     */
+    public function getSearchQuery(): Query
+    {
+        return $this->query;
+    }
+
+    protected function setAdditionalReservedFilters(string ...$filterNames): void
+    {
+        array_push($this->reservedFilters, ...$filterNames);
+    }
+
+    protected function getDesc(bool $isDesc): string
+    {
+        return ($isDesc) ? 'DESC' : 'ASC';
     }
 
     protected function getQuerySearchCallback(string $field, string $mask): Closure
@@ -266,41 +335,12 @@ trait SearchTrait
         };
     }
 
-    public function filterGreater(string $field, bool $isStrict = true, ?string $filterName = null): self
-    {
-        $filterName = empty($filterName) ? 'from' : $filterName;
-        $sign = ($isStrict) ? '>' : '>=';
-
-        if (isset($this->filter[$filterName])) {
-            $this->addWhere($this->query, $field, $this->filter[$filterName], $sign);
-        }
-
-        return $this;
-    }
-
-    public function filterLess(string $field, bool $isStrict = true, ?string $filterName = null): self
-    {
-        $filterName = (empty($filterName)) ? 'to' : $filterName;
-        $sign = ($isStrict) ? '<' : '<=';
-
-        if (isset($this->filter[$filterName])) {
-            $this->addWhere($this->query, $field, $this->filter[$filterName], $sign);
-        }
-
-        return $this;
-    }
-
-    public function getSearchQuery(): Query
-    {
-        return $this->query;
-    }
-
-    protected function addWhere(Query &$query, string $field, $value, string $sign = '='): void
+    protected function addWhere(Query &$query, string $field, mixed $value, string $sign = '='): void
     {
         $this->applyWhereCallback($query, $field, fn (&$query, $field) => $query->where($field, $sign, $value));
     }
 
-    protected function constructWhere(Query $query, $where = [], ?string $field = null): Query
+    protected function constructWhere(Query $query, array|int|string $where = [], ?string $field = null): Query
     {
         if (!is_array($where)) {
             $field = (empty($field)) ? $this->primaryKey : $field;
