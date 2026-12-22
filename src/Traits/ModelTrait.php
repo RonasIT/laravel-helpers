@@ -13,8 +13,6 @@ trait ModelTrait
 {
     protected bool $disableLazyLoading = true;
 
-    protected bool $isPreviousValueSnapshot = false;
-
     public static function getFields(): array
     {
         $model = (new static());
@@ -136,8 +134,9 @@ trait ModelTrait
      * - UPDATE: the previous state exists, so a field not changed in it returns its saved value;
      *   unsaved in-memory changes are ignored.
      *
-     * An instance that has not saved any changes itself (freshly loaded, restored by a queued job
-     * via `SerializesModels`, or whose saves changed nothing) has no previous state and returns `null`.
+     * An instance that has not saved any changes itself (freshly loaded or restored by a queued job
+     * via `SerializesModels`) has no previous state and returns `null`. A save that changes nothing
+     * is not recorded: the result of the instance's previous update, if any, is kept, as for `wasChanged()`.
      *
      * `null` is also returned for an unchanged field of a model not in the database
      * (new, replicated or deleted), for a column that was not loaded and for a non-attribute
@@ -155,10 +154,7 @@ trait ModelTrait
             return null;
         }
 
-        $snapshot = clone $this;
-        $snapshot->isPreviousValueSnapshot = true;
-
-        return $snapshot
+        return (clone $this)
             ->setRawAttributes(array_replace($this->getRawOriginal(), $this->getChanges(), $previous))
             ->syncOriginal()
             ->syncChanges()
@@ -169,8 +165,7 @@ trait ModelTrait
     {
         $changes = $this->getChanges();
 
-        return !$this->isPreviousValueSnapshot
-            && $this->exists
+        return $this->exists
             && !array_key_exists($fieldName, $changes)
             && array_key_exists($fieldName, $this->getRawOriginal())
             && !empty($changes);
