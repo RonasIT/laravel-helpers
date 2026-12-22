@@ -130,22 +130,23 @@ trait ModelTrait
     /**
      * Get the value the field had before the last save.
      *
-     * Casts and accessors are applied the same way as when reading the attribute.
-     * Available inside the `created`, `updated` and `saved` events and after the save.
-     * When the field was not changed during the last save and the model exists in the database,
-     * its saved value is returned; unsaved in-memory changes of the model are not taken into account.
-     * On creation, inside its events and after it, fields are considered not changed, the same as
-     * for `wasChanged()`, so their saved values are returned; use `wasRecentlyCreated` to detect the creation.
-     * Inside the `created` / `saved` events of the creation, attributes changed by a listener before the call
-     * are returned as saved.
+     * The method answers for the previous state of the model:
+     * - on INSERT there is no previous state, so `null` is returned for every field,
+     *   both inside the `created` / `saved` events of the creation and after it;
+     *   use `wasRecentlyCreated` to detect the creation;
+     * - on UPDATE there is a previous state, so a field that did not change returns its saved value;
+     *   unsaved in-memory changes of the model are not taken into account.
      *
-     * `null` is returned when:
+     * Casts and accessors are applied the same way as when reading the attribute.
+     * Available inside the `updated` and `saved` events and after the save.
+     *
+     * `null` is also returned when:
      * - the field was not changed during the last save and the model does not exist
      *   in the database (new, replicated or deleted);
      * - the field was not loaded or its previous value is unknown;
      * - the field is not an attribute (unknown name, relation or virtual accessor).
      *
-     * Use `wasChanged()` to check whether the field was changed. Values of object casts
+     * `wasChanged()` is solely about the fact that the field changed. Values of object casts
      * (dates, collections, custom casts) are new instances on every call,
      * so compare them with `!=` instead of `!==`.
      */
@@ -161,7 +162,7 @@ trait ModelTrait
         $snapshot->isPreviousValueSnapshot = true;
 
         return $snapshot
-            ->setRawAttributes(array_replace($this->getSavedRawAttributes(), $this->getChanges(), $previous))
+            ->setRawAttributes(array_replace($this->getRawOriginal(), $this->getChanges(), $previous))
             ->syncOriginal()
             ->syncChanges()
             ->getAttribute($fieldName);
@@ -169,20 +170,13 @@ trait ModelTrait
 
     protected function hasUnchangedSavedValue(string $fieldName): bool
     {
+        $changes = $this->getChanges();
+
         return !$this->isPreviousValueSnapshot
             && $this->exists
-            && !array_key_exists($fieldName, $this->getChanges())
-            && array_key_exists($fieldName, $this->getSavedRawAttributes());
-    }
-
-    protected function getSavedRawAttributes(): array
-    {
-        return $this->isCreationInProgress() ? $this->getAttributes() : $this->getRawOriginal();
-    }
-
-    protected function isCreationInProgress(): bool
-    {
-        return $this->wasRecentlyCreated && empty($this->getRawOriginal());
+            && !array_key_exists($fieldName, $changes)
+            && array_key_exists($fieldName, $this->getRawOriginal())
+            && !($this->wasRecentlyCreated && empty($changes));
     }
 
     protected function getRawPreviousValue(string $fieldName): mixed

@@ -605,12 +605,11 @@ class ModelTraitTest extends TestCase
             $model->syncOriginal();
         }
 
-        $this->assertSame(['key' => 'value'], $model->getPreviousValue('json_field'));
-        $this->assertSame($model->json_field, $model->getPreviousValue('json_field'));
+        $this->assertNull($model->getPreviousValue('json_field'));
         $this->assertNull($model->getPreviousValue('name'));
     }
 
-    public function testGetPreviousValueOfRecentlyCreatedModelIgnoresUnsavedChanges()
+    public function testGetPreviousValueOfRecentlyCreatedModelWithUnsavedChanges()
     {
         $model = (new TestModel())->forceFill(['json_field' => ['key' => 'value']]);
         $model->exists = true;
@@ -618,6 +617,17 @@ class ModelTraitTest extends TestCase
         $model->syncOriginal();
 
         $model->json_field = ['key' => 'unsaved'];
+
+        $this->assertNull($model->getPreviousValue('json_field'));
+    }
+
+    public function testGetPreviousValueOfUnchangedFieldOfRecentlyCreatedAndUpdatedModel()
+    {
+        $model = (new TestModel())->forceFill(['json_field' => ['key' => 'value']]);
+        $model->exists = true;
+        $model->wasRecentlyCreated = true;
+
+        $model = $this->createModelWithTransition('old', 'new', model: $model);
 
         $this->assertSame(['key' => 'value'], $model->getPreviousValue('json_field'));
     }
