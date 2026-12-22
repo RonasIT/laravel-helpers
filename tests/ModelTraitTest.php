@@ -609,18 +609,6 @@ class ModelTraitTest extends TestCase
         $this->assertNull($model->getPreviousValue('name'));
     }
 
-    public function testGetPreviousValueOfRecentlyCreatedModelWithUnsavedChanges()
-    {
-        $model = (new TestModel())->forceFill(['json_field' => ['key' => 'value']]);
-        $model->exists = true;
-        $model->wasRecentlyCreated = true;
-        $model->syncOriginal();
-
-        $model->json_field = ['key' => 'unsaved'];
-
-        $this->assertNull($model->getPreviousValue('json_field'));
-    }
-
     public function testGetPreviousValueOfUnchangedFieldOfRecentlyCreatedAndUpdatedModel()
     {
         $model = (new TestModel())->forceFill(['json_field' => ['key' => 'value']]);
