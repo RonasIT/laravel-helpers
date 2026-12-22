@@ -130,10 +130,14 @@ trait ModelTrait
     /**
      * Get the value the field had before the last save, with casts and accessors applied.
      *
+     * Describes the last save performed by this instance.
      * Works after the save and inside the `updated` / `saved` events:
      * - INSERT: there is no previous state, so `null` is returned, also inside its `created` / `saved` events;
      * - UPDATE: the previous state exists, so a field not changed in it returns its saved value;
      *   unsaved in-memory changes are ignored.
+     *
+     * An instance that has not saved any changes itself (freshly loaded, restored by a queued job
+     * via `SerializesModels`, or whose saves changed nothing) has no previous state and returns `null`.
      *
      * `null` is also returned for an unchanged field of a model not in the database
      * (new, replicated or deleted), for a column that was not loaded and for a non-attribute
@@ -169,7 +173,7 @@ trait ModelTrait
             && $this->exists
             && !array_key_exists($fieldName, $changes)
             && array_key_exists($fieldName, $this->getRawOriginal())
-            && !($this->wasRecentlyCreated && empty($changes));
+            && !empty($changes);
     }
 
     protected function getRawPreviousValue(string $fieldName): mixed

@@ -588,11 +588,23 @@ class ModelTraitTest extends TestCase
         $this->assertSame(['key' => 'value'], $model->getPreviousValue('json_field'));
     }
 
-    public function testGetPreviousValueOfLoadedModel()
+    public function testGetPreviousValueOfModelWithoutSave()
     {
         $model = (new TestModel())->newFromBuilder(['json_field' => '{"key":"value"}']);
 
-        $this->assertSame(['key' => 'value'], $model->getPreviousValue('json_field'));
+        $this->assertNull($model->getPreviousValue('json_field'));
+    }
+
+    public function testGetPreviousValueOfModelRestoredInQueue()
+    {
+        $model = (new TestModel())->newFromBuilder(['id' => 1, 'json_field' => '{"key":"value"}']);
+
+        $model = $this->createModelWithTransition('old', 'new', model: $model);
+
+        $restoredModel = (new TestModel())->newFromBuilder($model->getRawOriginal());
+
+        $this->assertNull($restoredModel->getPreviousValue('name'));
+        $this->assertNull($restoredModel->getPreviousValue('json_field'));
     }
 
     #[DataProvider('getIsSaveFinishedData')]
