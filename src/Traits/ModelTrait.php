@@ -126,17 +126,22 @@ trait ModelTrait
     }
 
     /**
-     * Get the value the field had before the last save.
+     * Get the field value before the last save made by this instance, with casts and accessors applied.
      *
-     * Casts and accessors are applied the same way as when reading the attribute.
-     * Available inside the `updated` and `saved` events and after the save,
-     * `null` is returned when the field was not changed.
+     * - UPDATE: changed field → its old value; unchanged field → its saved value.
+     * - INSERT → `null` (no previous state), also inside `created` / `saved` events.
+     * - No own save (freshly loaded, restored by a queued job) → `null`.
+     * - Not in the DB (new, replicated, deleted), not loaded column, non-attribute → `null`.
+     *
+     * Works after the save and inside `updated` / `saved` events; unsaved changes are ignored.
+     * A save without changes keeps the previous result, as `wasChanged()` does.
+     * Use `wasChanged()` to detect a change; for object casts `!==` is always true.
      */
     public function getPreviousValue(string $fieldName): mixed
     {
         $previous = $this->getPrevious();
 
-        if (!array_key_exists($fieldName, $previous)) {
+        if (!array_key_exists($fieldName, $previous) && !$this->hasUnchangedSavedValue($fieldName)) {
             return null;
         }
 
@@ -145,6 +150,16 @@ trait ModelTrait
             ->syncOriginal()
             ->syncChanges()
             ->getAttribute($fieldName);
+    }
+
+    protected function hasUnchangedSavedValue(string $fieldName): bool
+    {
+        $changes = $this->getChanges();
+
+        return $this->exists
+            && !array_key_exists($fieldName, $changes)
+            && array_key_exists($fieldName, $this->getRawOriginal())
+            && !empty($changes);
     }
 
     protected function getRawPreviousValue(string $fieldName): mixed
