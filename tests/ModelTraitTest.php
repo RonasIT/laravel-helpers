@@ -12,6 +12,7 @@ use RonasIT\Support\Tests\Support\Mock\Models\GetFieldsTestModelWithCustomTimest
 use RonasIT\Support\Tests\Support\Mock\Models\GetFieldsTestModelWithoutTimestamps;
 use RonasIT\Support\Tests\Support\Mock\Models\RelationModel;
 use RonasIT\Support\Tests\Support\Mock\Models\TestModel;
+use RonasIT\Support\Tests\Support\Mock\Models\TestModelWithDefaultAttributes;
 use RonasIT\Support\Tests\Support\Mock\Models\TestModelWithDependentAccessors;
 use RonasIT\Support\Tests\Support\Traits\ModelTestTrait;
 
@@ -618,6 +619,33 @@ class ModelTraitTest extends TestCase
         $model = $this->createModelWithTransition('old', 'new', model: $model);
 
         $this->assertSame(['key' => 'value'], $model->getPreviousValue('json_field'));
+    }
+
+    #[DataProvider('getIsSaveFinishedData')]
+    public function testGetPreviousValueOfRecentlyCreatedModelWithDefaultAttributes(bool $isSaveFinished)
+    {
+        $model = new TestModelWithDefaultAttributes(['name' => 'created', 'json_field' => ['key' => 'value']]);
+        $model->exists = true;
+        $model->wasRecentlyCreated = true;
+
+        if ($isSaveFinished) {
+            $model->syncOriginal();
+        }
+
+        $this->assertNull($model->getPreviousValue('name'));
+        $this->assertNull($model->getPreviousValue('json_field'));
+    }
+
+    public function testGetPreviousValueOfDefaultAttributeOfRecentlyCreatedAndUpdatedModel()
+    {
+        $model = new TestModelWithDefaultAttributes(['name' => 'created']);
+        $model->exists = true;
+        $model->wasRecentlyCreated = true;
+        $model->syncOriginal();
+
+        $model = $this->createModelWithTransition(['key' => 'old'], ['key' => 'new'], 'json_field', $model);
+
+        $this->assertSame('created', $model->getPreviousValue('name'));
     }
 
     public function testGetPreviousValueOfExistingInstanceWithoutOriginal()
