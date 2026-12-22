@@ -594,15 +594,20 @@ class ModelTraitTest extends TestCase
         $this->assertSame(['key' => 'value'], $model->getPreviousValue('json_field'));
     }
 
-    public function testGetPreviousValueOfRecentlyCreatedModel()
+    #[DataProvider('getIsSaveFinishedData')]
+    public function testGetPreviousValueOfRecentlyCreatedModel(bool $isSaveFinished)
     {
         $model = (new TestModel())->forceFill(['json_field' => ['key' => 'value']]);
         $model->exists = true;
         $model->wasRecentlyCreated = true;
-        $model->syncOriginal();
+
+        if ($isSaveFinished) {
+            $model->syncOriginal();
+        }
 
         $this->assertSame(['key' => 'value'], $model->getPreviousValue('json_field'));
         $this->assertSame($model->json_field, $model->getPreviousValue('json_field'));
+        $this->assertNull($model->getPreviousValue('name'));
     }
 
     public function testGetPreviousValueOfNotLoadedFieldChangedInLastSave()

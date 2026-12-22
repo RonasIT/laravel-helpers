@@ -131,11 +131,11 @@ trait ModelTrait
      * Get the value the field had before the last save.
      *
      * Casts and accessors are applied the same way as when reading the attribute.
-     * Available inside the `updated` and `saved` events and after the save.
+     * Available inside the `created`, `updated` and `saved` events and after the save.
      * When the field was not changed during the last save and the model exists in the database,
      * its saved value is returned; unsaved in-memory changes of the model are not taken into account.
-     * After the model is created, its fields are considered not changed, the same as for `wasChanged()`,
-     * so their saved values are returned; use `wasRecentlyCreated` to detect the creation.
+     * On creation, inside its events and after it, fields are considered not changed, the same as
+     * for `wasChanged()`, so their saved values are returned; use `wasRecentlyCreated` to detect the creation.
      *
      * `null` is returned when:
      * - the field was not changed during the last save and the model does not exist
@@ -159,7 +159,7 @@ trait ModelTrait
         $snapshot->isPreviousValueSnapshot = true;
 
         return $snapshot
-            ->setRawAttributes(array_replace($this->getRawOriginal(), $this->getChanges(), $previous))
+            ->setRawAttributes(array_replace($this->getSavedRawAttributes(), $this->getChanges(), $previous))
             ->syncOriginal()
             ->syncChanges()
             ->getAttribute($fieldName);
@@ -170,7 +170,17 @@ trait ModelTrait
         return !$this->isPreviousValueSnapshot
             && $this->exists
             && !array_key_exists($fieldName, $this->getChanges())
-            && array_key_exists($fieldName, $this->getRawOriginal());
+            && array_key_exists($fieldName, $this->getSavedRawAttributes());
+    }
+
+    protected function getSavedRawAttributes(): array
+    {
+        return $this->isCreationInProgress() ? $this->getAttributes() : $this->getRawOriginal();
+    }
+
+    protected function isCreationInProgress(): bool
+    {
+        return $this->wasRecentlyCreated && empty($this->getRawOriginal());
     }
 
     protected function getRawPreviousValue(string $fieldName): mixed
