@@ -136,6 +136,8 @@ trait ModelTrait
      * its saved value is returned; unsaved in-memory changes of the model are not taken into account.
      * On creation, inside its events and after it, fields are considered not changed, the same as
      * for `wasChanged()`, so their saved values are returned; use `wasRecentlyCreated` to detect the creation.
+     * Inside the `created` / `saved` events of the creation, attributes changed by a listener before the call
+     * are returned as saved.
      *
      * `null` is returned when:
      * - the field was not changed during the last save and the model does not exist
