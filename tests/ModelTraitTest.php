@@ -543,23 +543,37 @@ class ModelTraitTest extends TestCase
         $this->assertSame($model->json_field, $model->getPreviousValue('json_field'));
     }
 
-    public function testGetPreviousValueOfUnchangedFieldWithObjectCast()
+    public static function getGetPreviousValueOfUnchangedFieldWithObjectValueData(): array
     {
-        $model = (new TestModel())->newFromBuilder(['custom_cast_field' => '{"key":"value"}']);
-
-        $model = $this->createModelWithTransition('old', 'new', model: $model);
-
-        $this->assertEquals((object) ['key' => 'value'], $model->getPreviousValue('custom_cast_field'));
-        $this->assertEquals($model->custom_cast_field, $model->getPreviousValue('custom_cast_field'));
+        return [
+            [
+                'modelClass' => TestModel::class,
+                'fieldName' => 'custom_cast_field',
+                'rawValue' => '{"key":"value"}',
+                'expected' => (object) ['key' => 'value'],
+            ],
+            [
+                'modelClass' => TestModelWithDependentAccessors::class,
+                'fieldName' => 'meta',
+                'rawValue' => 'value',
+                'expected' => (object) ['value' => 'value'],
+            ],
+        ];
     }
 
-    public function testGetPreviousValueOfUnchangedFieldWithAccessor()
-    {
-        $model = (new TestModelWithDependentAccessors())->newFromBuilder(['meta' => 'value']);
+    #[DataProvider('getGetPreviousValueOfUnchangedFieldWithObjectValueData')]
+    public function testGetPreviousValueOfUnchangedFieldWithObjectValue(
+        string $modelClass,
+        string $fieldName,
+        string $rawValue,
+        object $expected,
+    ) {
+        $model = (new $modelClass())->newFromBuilder([$fieldName => $rawValue]);
 
         $model = $this->createModelWithTransition('old', 'new', model: $model);
 
-        $this->assertEquals((object) ['value' => 'value'], $model->getPreviousValue('meta'));
+        $this->assertEquals($expected, $model->getPreviousValue($fieldName));
+        $this->assertEquals($model->{$fieldName}, $model->getPreviousValue($fieldName));
     }
 
     public function testGetPreviousValueOfUnchangedFieldIgnoresUnsavedChanges()
@@ -612,7 +626,7 @@ class ModelTraitTest extends TestCase
         $this->assertNull($model->getPreviousValue('name'));
     }
 
-    public static function getPreviousValueOfMissingAttributeData(): array
+    public static function getGetPreviousValueOfMissingAttributeData(): array
     {
         return [
             ['fieldName' => 'name'],
@@ -622,7 +636,7 @@ class ModelTraitTest extends TestCase
         ];
     }
 
-    #[DataProvider('getPreviousValueOfMissingAttributeData')]
+    #[DataProvider('getGetPreviousValueOfMissingAttributeData')]
     public function testGetPreviousValueOfMissingAttribute(string $fieldName)
     {
         Model::preventAccessingMissingAttributes();
@@ -630,6 +644,18 @@ class ModelTraitTest extends TestCase
         $model = (new TestModelWithDependentAccessors())->newFromBuilder(['id' => 1]);
 
         $this->assertNull($model->getPreviousValue($fieldName));
+    }
+
+    public function testGetPreviousValueOfDeletedModel()
+    {
+        $model = (new TestModel())->newFromBuilder(['json_field' => '{"key":"value"}']);
+
+        $model = $this->createModelWithTransition('old', 'new', model: $model);
+
+        $model->exists = false;
+
+        $this->assertSame('old', $model->getPreviousValue('name'));
+        $this->assertNull($model->getPreviousValue('json_field'));
     }
 
     public function testGetPreviousValueAfterTwoSaves()

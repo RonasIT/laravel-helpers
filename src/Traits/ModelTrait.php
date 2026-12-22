@@ -132,13 +132,14 @@ trait ModelTrait
      *
      * Casts and accessors are applied the same way as when reading the attribute.
      * Available inside the `updated` and `saved` events and after the save.
-     * When the field was not changed during the last save, its saved value is returned;
-     * unsaved in-memory changes of the model are not taken into account.
+     * When the field was not changed during the last save and the model exists in the database,
+     * its saved value is returned; unsaved in-memory changes of the model are not taken into account.
      *
      * `null` is returned when:
-     * - the model does not exist in the database (new, replicated or deleted);
-     * - the model was just created and not updated since, there is no previous value
-     *   for any field, check `wasRecentlyCreated` to tell this case apart;
+     * - the field was not changed during the last save and the model does not exist
+     *   in the database (new, replicated or deleted);
+     * - the model was just created and has not been updated since (see `wasRecentlyCreated`):
+     *   there is no previous value for any field;
      * - the field was not loaded or its previous value is unknown;
      * - the field is not an attribute (unknown name, relation or virtual accessor).
      *
