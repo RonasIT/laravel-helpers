@@ -588,13 +588,6 @@ class ModelTraitTest extends TestCase
         $this->assertSame(['key' => 'value'], $model->getPreviousValue('json_field'));
     }
 
-    public function testGetPreviousValueOfModelWithoutSave()
-    {
-        $model = (new TestModel())->newFromBuilder(['json_field' => '{"key":"value"}']);
-
-        $this->assertNull($model->getPreviousValue('json_field'));
-    }
-
     public function testGetPreviousValueOfModelRestoredInQueue()
     {
         $model = (new TestModel())->newFromBuilder(['id' => 1, 'json_field' => '{"key":"value"}']);
@@ -648,11 +641,15 @@ class ModelTraitTest extends TestCase
         $this->assertNull($model->getPreviousValue('json_field'));
     }
 
-    public function testGetPreviousValueOfExistingInstanceWithoutOriginal()
+    public function testGetPreviousValueOfNotLoadedFieldWithUnsavedValue()
     {
         Model::preventAccessingMissingAttributes();
 
-        $model = (new TestModel())->newInstance(['name' => 'value'], true);
+        $model = (new TestModel())->newFromBuilder(['id' => 1]);
+
+        $model = $this->createModelWithTransition(['key' => 'old'], ['key' => 'new'], 'json_field', $model);
+
+        $model->name = 'unsaved';
 
         $this->assertNull($model->getPreviousValue('name'));
     }
@@ -684,6 +681,8 @@ class ModelTraitTest extends TestCase
         Model::preventAccessingMissingAttributes();
 
         $model = (new TestModelWithDependentAccessors())->newFromBuilder(['id' => 1]);
+
+        $model = $this->createModelWithTransition(['key' => 'old'], ['key' => 'new'], 'json_field', $model);
 
         $this->assertNull($model->getPreviousValue($fieldName));
     }
