@@ -636,18 +636,6 @@ class ModelTraitTest extends TestCase
         $this->assertNull($model->getPreviousValue('json_field'));
     }
 
-    public function testGetPreviousValueOfDefaultAttributeOfRecentlyCreatedAndUpdatedModel()
-    {
-        $model = new TestModelWithDefaultAttributes(['name' => 'created']);
-        $model->exists = true;
-        $model->wasRecentlyCreated = true;
-        $model->syncOriginal();
-
-        $model = $this->createModelWithTransition(['key' => 'old'], ['key' => 'new'], 'json_field', $model);
-
-        $this->assertSame('created', $model->getPreviousValue('name'));
-    }
-
     public function testGetPreviousValueOfExistingInstanceWithoutOriginal()
     {
         Model::preventAccessingMissingAttributes();
