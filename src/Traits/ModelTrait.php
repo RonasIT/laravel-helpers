@@ -135,7 +135,7 @@ trait ModelTrait
      *
      * Works after the save and inside `updated` / `saved` events; unsaved changes are ignored.
      * A save without changes keeps the previous result, as `wasChanged()` does.
-     * Use `wasChanged()` to detect a change; compare object casts with `!=`, not `!==`.
+     * Use `wasChanged()` to detect a change; for object casts `!==` is always true.
      */
     public function getPreviousValue(string $fieldName): mixed
     {
