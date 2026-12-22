@@ -134,12 +134,12 @@ trait ModelTrait
      * Available inside the `updated` and `saved` events and after the save.
      * When the field was not changed during the last save and the model exists in the database,
      * its saved value is returned; unsaved in-memory changes of the model are not taken into account.
+     * After the model is created, its fields are considered not changed, the same as for `wasChanged()`,
+     * so their saved values are returned; use `wasRecentlyCreated` to detect the creation.
      *
      * `null` is returned when:
      * - the field was not changed during the last save and the model does not exist
      *   in the database (new, replicated or deleted);
-     * - the model was just created and has not been updated since (see `wasRecentlyCreated`):
-     *   there is no previous value for any field;
      * - the field was not loaded or its previous value is unknown;
      * - the field is not an attribute (unknown name, relation or virtual accessor).
      *
@@ -167,13 +167,10 @@ trait ModelTrait
 
     protected function hasUnchangedSavedValue(string $fieldName): bool
     {
-        $changes = $this->getChanges();
-
         return !$this->isPreviousValueSnapshot
             && $this->exists
-            && !array_key_exists($fieldName, $changes)
-            && array_key_exists($fieldName, $this->getRawOriginal())
-            && !($this->wasRecentlyCreated && empty($changes));
+            && !array_key_exists($fieldName, $this->getChanges())
+            && array_key_exists($fieldName, $this->getRawOriginal());
     }
 
     protected function getRawPreviousValue(string $fieldName): mixed

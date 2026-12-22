@@ -596,23 +596,13 @@ class ModelTraitTest extends TestCase
 
     public function testGetPreviousValueOfRecentlyCreatedModel()
     {
-        $model = (new TestModel())->forceFill(['name' => 'value']);
+        $model = (new TestModel())->forceFill(['json_field' => ['key' => 'value']]);
         $model->exists = true;
         $model->wasRecentlyCreated = true;
         $model->syncOriginal();
 
-        $this->assertNull($model->getPreviousValue('name'));
-    }
-
-    public function testGetPreviousValueOfUnchangedFieldOfRecentlyCreatedAndUpdatedModel()
-    {
-        $model = (new TestModel())->forceFill(['json_field' => ['key' => 'value']]);
-        $model->exists = true;
-        $model->wasRecentlyCreated = true;
-
-        $model = $this->createModelWithTransition('old', 'new', model: $model);
-
         $this->assertSame(['key' => 'value'], $model->getPreviousValue('json_field'));
+        $this->assertSame($model->json_field, $model->getPreviousValue('json_field'));
     }
 
     public function testGetPreviousValueOfNotLoadedFieldChangedInLastSave()
