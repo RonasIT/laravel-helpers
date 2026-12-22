@@ -30,6 +30,11 @@ class TestModelWithDependentAccessors extends TestModel
         return $this->wasChanged('history') ? "{$value} (was {$this->getPreviousValue('history')})" : $value;
     }
 
+    public function getRevisionAttribute(?string $value): string
+    {
+        return "{$value} (was {$this->getPreviousValue('revision')})";
+    }
+
     public function getNameAttribute(?string $value): string
     {
         return "{$value} {$this->surname}";

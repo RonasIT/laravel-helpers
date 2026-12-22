@@ -13,6 +13,8 @@ trait ModelTrait
 {
     protected bool $disableLazyLoading = true;
 
+    protected bool $isPreviousValueSnapshot = false;
+
     public static function getFields(): array
     {
         $model = (new static());
@@ -129,22 +131,48 @@ trait ModelTrait
      * Get the value the field had before the last save.
      *
      * Casts and accessors are applied the same way as when reading the attribute.
-     * Available inside the `updated` and `saved` events and after the save,
-     * `null` is returned when the field was not changed.
+     * Available inside the `updated` and `saved` events and after the save.
+     * When the field was not changed during the last save, its saved value is returned;
+     * unsaved in-memory changes of the model are not taken into account.
+     *
+     * `null` is returned when:
+     * - the model does not exist in the database (new, replicated or deleted);
+     * - the model was just created and not updated since, there is no previous value
+     *   for any field, check `wasRecentlyCreated` to tell this case apart;
+     * - the field was not loaded or its previous value is unknown;
+     * - the field is not an attribute (unknown name, relation or virtual accessor).
+     *
+     * Use `wasChanged()` to check whether the field was changed. Values of object casts
+     * (dates, collections, custom casts) are new instances on every call,
+     * so compare them with `!=` instead of `!==`.
      */
     public function getPreviousValue(string $fieldName): mixed
     {
         $previous = $this->getPrevious();
 
-        if (!array_key_exists($fieldName, $previous)) {
+        if (!array_key_exists($fieldName, $previous) && !$this->hasUnchangedSavedValue($fieldName)) {
             return null;
         }
 
-        return (clone $this)
+        $snapshot = clone $this;
+        $snapshot->isPreviousValueSnapshot = true;
+
+        return $snapshot
             ->setRawAttributes(array_replace($this->getRawOriginal(), $this->getChanges(), $previous))
             ->syncOriginal()
             ->syncChanges()
             ->getAttribute($fieldName);
+    }
+
+    protected function hasUnchangedSavedValue(string $fieldName): bool
+    {
+        $changes = $this->getChanges();
+
+        return !$this->isPreviousValueSnapshot
+            && $this->exists
+            && !array_key_exists($fieldName, $changes)
+            && array_key_exists($fieldName, $this->getRawOriginal())
+            && !($this->wasRecentlyCreated && empty($changes));
     }
 
     protected function getRawPreviousValue(string $fieldName): mixed
