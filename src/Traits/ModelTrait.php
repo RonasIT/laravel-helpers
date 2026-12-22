@@ -126,25 +126,16 @@ trait ModelTrait
     }
 
     /**
-     * Get the value the field had before the last save, with casts and accessors applied.
+     * Get the field value before the last save made by this instance, with casts and accessors applied.
      *
-     * Describes the last save performed by this instance.
-     * Works after the save and inside the `updated` / `saved` events:
-     * - INSERT: there is no previous state, so `null` is returned, also inside its `created` / `saved` events;
-     * - UPDATE: the previous state exists, so a field not changed in it returns its saved value;
-     *   unsaved in-memory changes are ignored.
+     * - UPDATE: changed field → its old value; unchanged field → its saved value.
+     * - INSERT → `null` (no previous state), also inside `created` / `saved` events.
+     * - No own save (freshly loaded, restored by a queued job) → `null`.
+     * - Not in the DB (new, replicated, deleted), not loaded column, non-attribute → `null`.
      *
-     * An instance that has not saved any changes itself (freshly loaded or restored by a queued job
-     * via `SerializesModels`) has no previous state and returns `null`. A save that changes nothing
-     * is not recorded: the result of the instance's previous update, if any, is kept, as for `wasChanged()`.
-     *
-     * `null` is also returned for an unchanged field of a model not in the database
-     * (new, replicated or deleted), for a column that was not loaded and for a non-attribute
-     * (unknown name, relation or virtual accessor).
-     *
-     * Use `wasChanged()` to check whether the field changed and `wasRecentlyCreated` to detect the creation.
-     * Object casts (dates, collections, custom casts) build a new instance on every call:
-     * compare them with `!=` or `wasChanged()`, not `!==`.
+     * Works after the save and inside `updated` / `saved` events; unsaved changes are ignored.
+     * A save without changes keeps the previous result, as `wasChanged()` does.
+     * Use `wasChanged()` to detect a change; compare object casts with `!=`, not `!==`.
      */
     public function getPreviousValue(string $fieldName): mixed
     {
