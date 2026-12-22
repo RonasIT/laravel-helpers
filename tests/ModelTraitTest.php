@@ -622,6 +622,8 @@ class ModelTraitTest extends TestCase
 
     public function testGetPreviousValueOfExistingInstanceWithoutOriginal()
     {
+        Model::preventAccessingMissingAttributes();
+
         $model = (new TestModel())->newInstance(['name' => 'value'], true);
 
         $this->assertNull($model->getPreviousValue('name'));
