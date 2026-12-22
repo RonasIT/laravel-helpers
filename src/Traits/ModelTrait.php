@@ -128,27 +128,20 @@ trait ModelTrait
     }
 
     /**
-     * Get the value the field had before the last save.
+     * Get the value the field had before the last save, with casts and accessors applied.
      *
-     * The method answers for the previous state of the model:
-     * - on INSERT there is no previous state, so `null` is returned for every field,
-     *   both inside the `created` / `saved` events of the creation and after it;
-     *   use `wasRecentlyCreated` to detect the creation;
-     * - on UPDATE there is a previous state, so a field that did not change returns its saved value;
-     *   unsaved in-memory changes of the model are not taken into account.
+     * Works after the save and inside the `updated` / `saved` events:
+     * - INSERT: there is no previous state, so `null` is returned, also inside its `created` / `saved` events;
+     * - UPDATE: the previous state exists, so a field not changed in it returns its saved value;
+     *   unsaved in-memory changes are ignored.
      *
-     * Casts and accessors are applied the same way as when reading the attribute.
-     * Available inside the `updated` and `saved` events and after the save.
+     * `null` is also returned for an unchanged field of a model not in the database
+     * (new, replicated or deleted), for a column that was not loaded and for a non-attribute
+     * (unknown name, relation or virtual accessor).
      *
-     * `null` is also returned when:
-     * - the field was not changed during the last save and the model does not exist
-     *   in the database (new, replicated or deleted);
-     * - the field was not loaded or its previous value is unknown;
-     * - the field is not an attribute (unknown name, relation or virtual accessor).
-     *
-     * `wasChanged()` is solely about the fact that the field changed. Values of object casts
-     * (dates, collections, custom casts) are new instances on every call,
-     * so compare them with `!=` instead of `!==`.
+     * Use `wasChanged()` to check whether the field changed and `wasRecentlyCreated` to detect the creation.
+     * Object casts (dates, collections, custom casts) build a new instance on every call:
+     * compare them with `!=` or `wasChanged()`, not `!==`.
      */
     public function getPreviousValue(string $fieldName): mixed
     {
